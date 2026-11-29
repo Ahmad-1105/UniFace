@@ -1,123 +1,136 @@
-<p align="center">
-  <img src="assets/kiro-icon.svg" alt="Kiro" height="72">
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/aws-logo-white.svg">
-    <img src="assets/aws-logo-dark.svg" alt="AWS" height="64">
-  </picture>
-</p>
+# Uniface
 
-<h1 align="center">Kiro Hackathon Kit</h1>
+**Every chat, one timeline.**
 
-<p align="center">
-  Turn Kiro into a careful hackathon teammate in 15 minutes.<br>
-  Two prompts, a set of ready-made rules, and a 2-hour playbook.
-</p>
+Uniface pulls client messages from WhatsApp, Instagram and Telegram into one inbox. Its built-in AI drafts replies (English and Roman Urdu), turns messages into orders, meetings and deadlines on a Schedule, and answers questions like *"What am I doing today?"*
 
----
+Built for small business owners, for example Ahmad, who runs Crumb & Co Bakery in Lahore and loses orders across four apps.
 
-## What's inside
+## Quick start
 
-| | File | What it does | Time |
-|---|---|---|---|
-| 1 | [**Starter prompt**](prompts/01-starter.md) | Kiro interviews you about the hackathon and your idea (or the project you already have), then writes your steering files, design rules, a reviewer agent, a README and your first spec | ~10 min |
-| 2 | [**Vibe kit prompt**](prompts/02-vibe-kit.md) | Adds standard working rules, security guardrails and five hooks, fitted to your stack | ~5 min |
-| 3 | [**Cheat sheet**](prompts/cheatsheet.md) | Short prompts for the moments that always happen: stuck, broken, pivoting, demo time | - |
-| 4 | [**2-hour playbook**](docs/hackathon-playbook.md) | What to do at each point in the hackathon, plus a demo checklist | - |
-| 5 | [**Templates**](templates/) | Ready-made steering files and `.kiroignore`, if you want to copy them in directly | 1 min |
-
-## Before you start
-
-1. **Install Kiro** from [kiro.dev](https://kiro.dev) and sign in with GitHub, Google or AWS Builder ID.
-2. **Students:** check [kiro.dev/students](https://kiro.dev/students). If your university is eligible, you get 1,000 credits a month for a year, free. Otherwise the free tier gives you 50 credits a month.
-3. **One team member creates the repo.** Everyone else clones it, so you all share the same `.kiro/` rules.
-
-## Quick start (recommended)
-
-1. Open your project folder in Kiro. An empty folder is fine.
-2. In the terminal, run `git init` (skip this if the folder is already a git repo).
-3. Open a **new chat** and paste the whole [Starter prompt](prompts/01-starter.md). Answer its questions, one at a time.
-4. When it has created your files, paste the [Vibe kit prompt](prompts/02-vibe-kit.md) into the same chat.
-5. Open the spec Kiro created (in the Kiro panel under **Specs**), check the requirements, then run the tasks one by one.
-6. Commit after every task that works.
-
-> **Tip:** before pasting the Vibe kit, decide on **Command mode**. If you want Kiro to write terminal commands for you to run (instead of running them itself), keep that block. Otherwise delete it.
-
-## Fast path: copy the templates
-
-If you'd rather start from ready-made rules, copy the [templates](templates/) folder into your project, then run only the Starter prompt.
-
-**macOS / Linux / Git Bash**
+Requires Node.js 20+.
 
 ```bash
-git clone --depth 1 https://github.com/AbdulHadi1010/kiro-hackathon-kit.git /tmp/kiro-kit
-cp -r /tmp/kiro-kit/templates/. .
+npm install
+npm run dev
 ```
 
-**Windows PowerShell**
+Open http://localhost:3000. That's all you need:
 
-```powershell
-git clone --depth 1 https://github.com/AbdulHadi1010/kiro-hackathon-kit.git "$env:TEMP\kiro-kit"
-Copy-Item -Recurse -Force "$env:TEMP\kiro-kit\templates\*" .
+- `.env` is created from `.env.example` automatically on first run.
+- The SQLite database is created automatically.
+- Demo data for Crumb & Co Bakery loads on first visit, so the Schedule is already populated.
+- **No API keys needed.** With no keys, every channel runs in demo mode and AI runs on the built-in local engine.
+
+> Windows PowerShell: if `npm` is blocked by the execution policy, run `npm.cmd install` and `npm.cmd run dev` instead.
+
+## Features
+
+| Feature | How it works |
+|---|---|
+| Unified inbox | All channels in one list sorted by latest message, with channel badges, unread markers and channel filters with unread counts |
+| Thread view | Full conversation with day separators and send status (sent / simulated) |
+| AI reply drafts | One click, three tones (friendly, formal, short). Replies in the customer's language: English or Roman Urdu. Never invents prices or availability. Nothing is sent until you press Send |
+| Commitment extraction | Every incoming message is scanned for orders, meetings and deadlines. Dates such as "tomorrow", "Thursday 10am", "kal shaam 6 baje" are resolved in `APP_TIMEZONE` |
+| Schedule | Extracted items grouped by day. New items flash and show a toast. Click one to open its chat |
+| Ask Uniface | "What am I doing today?", "What's the schedule for Thursday?", "Any orders this week?", "Who is waiting for a reply?", "Kal kya hai?" |
+| Auto-poll | While the tab is open, Uniface syncs live channels every 8 seconds. **Sync now** forces it |
+| Simulator | **Simulate message** sends a realistic customer message from a demo pool. ✎ lets you write your own |
+| Privacy | Local SQLite storage, visible privacy note, and **Wipe all my data** (with confirmation) |
+
+## Channels
+
+Each platform is one adapter file in `src/adapters/`. Every adapter normalises messages into the same shape, and each one switches from demo to live as soon as its credentials are in `.env`.
+
+| Channel | Receive | Send | Status |
+|---|---|---|---|
+| Telegram | Bot API `getUpdates` polling (no public URL needed) | `sendMessage` | Live with `TELEGRAM_BOT_TOKEN`, otherwise demo |
+| WhatsApp | Meta webhook `POST /api/webhooks/whatsapp` (HMAC-verified) | Cloud API `/{phone-id}/messages` | Live with `WHATSAPP_TOKEN` + `WHATSAPP_PHONE_NUMBER_ID` + Meta webhook config, otherwise demo |
+| Instagram | Meta webhook `POST /api/webhooks/instagram` (HMAC-verified) | Graph API `/me/messages` | Live with `INSTAGRAM_TOKEN` + Meta webhook config, otherwise demo |
+| Gmail | | | Planned |
+| Messenger | | | Planned |
+
+Seeded and simulated contacts use `demo-*` IDs. Replies to them are stored in the thread and marked "Simulated (demo)", and they are never sent to a real API.
+
+### Going live with Telegram (about 2 minutes)
+
+1. In Telegram, message **@BotFather**, send `/newbot`, and copy the token.
+2. Put it in `.env` as `TELEGRAM_BOT_TOKEN=...` and restart `npm run dev`.
+3. Message your bot from your phone. It appears in Uniface within about 8 seconds. Reply from Uniface and it arrives on your phone.
+
+### Going live with WhatsApp / Instagram
+
+Both need a Meta developer app with business verification and app review. Expose the app over HTTPS (for example with a tunnel), set the callback URL to `https://<host>/api/webhooks/whatsapp` or `/instagram`, and set `META_VERIFY_TOKEN` and `META_APP_SECRET` in `.env`. Webhook requests without a valid `X-Hub-Signature-256` signature are rejected.
+
+## AI
+
+All AI goes through `src/lib/ai.ts`.
+
+- **No key (default):** a built-in local engine (`src/lib/local-ai.ts`, `src/lib/nlp.ts`). It is rule-based, works offline, and handles English and Roman Urdu. Nothing leaves the device.
+- **With a key:** set `LLM_PROVIDER` (`gemini`, `openai` or `anthropic`) and `LLM_API_KEY`. Optionally set `LLM_MODEL`. LLM JSON output is validated with zod and retried once. If the LLM fails, Uniface falls back to the local engine so the app keeps working.
+
+## Architecture
+
+```
+src/
+  adapters/        telegram.ts, whatsapp.ts, instagram.ts, index.ts, types.ts (ChannelAdapter interface)
+  app/
+    page.tsx       the app (client UI)
+    api/state      inbox + schedule + channel status
+    api/conversations/[id]  thread (marks read)
+    api/sync       pull live channels, extract commitments
+    api/draft      AI reply draft
+    api/send       send via the right adapter
+    api/ask        Ask Uniface
+    api/simulate   simulated incoming message
+    api/wipe       delete everything
+    api/seed       load demo data
+    api/settings   tone
+    api/webhooks/[channel]  Meta webhooks
+  components/      Sidebar, ConversationList, Thread, AskBar, SchedulePanel, SimulateDialog, ui
+  lib/
+    ai.ts          draftReply, extractCommitments, answerQuestion
+    llm.ts         provider wrapper (fetch, no SDKs)
+    local-ai.ts    offline engine
+    nlp.ts         dates, intents, items (English + Roman Urdu)
+    ingest.ts      store incoming messages, sync lock
+    seed.ts        demo data + simulator pool
+    time.ts        timezone helpers
+prisma/schema.prisma   Contact, Conversation, Message, Commitment, Settings
 ```
 
-This adds `.kiro/steering/vibe-rules.md`, `.kiro/steering/security.md`, `.kiroignore` and `idea.md`. Fill in `idea.md` with your team, then paste the Starter prompt.
+Flow: an adapter (polling or webhook) produces `IncomingMessage[]`. `ingest()` stores them, `processPendingMessages()` extracts commitments, and the UI picks them up on its next poll.
 
-## What you end up with
+## Privacy
 
-```
-your-project/
-├── .kiro/
-│   ├── steering/   product.md  tech.md  structure.md  design.md
-│   │               workflow.md  vibe-rules.md  security.md
-│   ├── agents/     reviewer.md
-│   ├── hooks/      format on save · tests after tasks · install check
-│   │               design check · progress log
-│   └── specs/      your first feature spec
-├── .kiroignore
-├── .env.example
-├── README.md
-└── PROGRESS.md
-```
+- Data is stored locally in a SQLite file (`prisma/dev.db`) on your device.
+- Only business dealings (orders, meetings, deadlines) are extracted into the Schedule.
+- With the local engine, message text is not sent to any AI service. With an LLM key, it is sent to your chosen provider only to draft replies and extract items, under that provider's API terms.
+- **Wipe all my data** deletes every record and resets the Telegram offset. Demo data is only reloaded if you click **Load demo data**.
+- Message text and API keys are never logged.
 
-## Kiro in one minute
+## Demo script (3 minutes)
 
-| Feature | What it is | Where |
-|---|---|---|
-| **Steering** | Rules Kiro reads before answering | `.kiro/steering/*.md` |
-| **Specs** | Requirements → design → tasks, approved before code | Kiro panel › Specs |
-| **Hooks** | "When X happens, do Y" automations | `.kiro/hooks/` |
-| **Context** | `#codebase`, `#file`, `#folder`, `#problems`, `#terminal` in chat | Chat box |
-| **Autopilot / Supervised** | Let Kiro work alone, or review each file it changes | Toggle under the chat |
-| **Checkpoints** | Rewind code and chat to an earlier point | Chat history |
-| **MCP** | Connect tools like GitHub or docs | `.kiro/settings/mcp.json` |
-| **Skills** | Saved procedures you run as `/name` | `.kiro/skills/` |
-| **Powers** | One-click bundles of tools and know-how | Powers panel |
-| **Custom agents** | Agents with their own tools and permissions, e.g. a reviewer | `.kiro/agents/` |
+1. Open Uniface: six conversations from three apps in one list. The Schedule is already filled in.
+2. Open **John**, click **Generate reply**, edit a word, and **Send**.
+3. Open **Ayesha Malik** (Roman Urdu) and click **Generate reply**. The reply comes back in Roman Urdu.
+4. Click **Simulate message**. Zara asks for 2 dozen cupcakes by Friday, and the Schedule flashes with the new order.
+5. Ask **"What am I doing today?"** and **"What's the schedule for Thursday?"**
+6. (With a bot token) message the Telegram bot from your phone, watch it appear, reply, and show it arrive.
+7. Show the privacy note and **Wipe all my data**.
 
-Full docs: [kiro.dev/docs](https://kiro.dev/docs).
+## Roadmap
 
-## Golden rules
+- Real WhatsApp and Instagram onboarding flow (Meta embedded signup)
+- Gmail and Messenger adapters
+- Auto-reply per contact
+- Meeting links (Google Meet / Zoom) when a meeting is detected
+- Mark schedule items done, reminders
 
-- **One feature per request.** Small asks give better code.
-- **Give context.** Name the file, the error and the goal.
-- **Read the diff** before you accept it.
-- **Commit after every win.** Git is your real undo button.
-- **Going in circles?** Stop, summarise, and start a fresh chat.
-- **Never paste API keys** into chat or steering files.
-- **Freeze features 30 minutes before the deadline** and practise the demo.
+## Scripts
 
-## FAQ
-
-**Which plan do I need?** Any plan works. The prompts are written to keep credit use low: the Starter prompt asks questions before generating anything.
-
-**My team uses Cursor or Claude Code too.** The Starter prompt can write an `AGENTS.md` with the same rules for other tools.
-
-**Can I use this after the hackathon?** Yes. The Vibe kit works in any project.
-
----
-
-<p align="center">
-  Made for AWS Student Builder Group sessions by <a href="https://github.com/AbdulHadi1010">Abdul Hadi</a>, AWS Community Builder.<br>
-  <sub>Kiro, AWS and their logos are trademarks of Amazon.com, Inc. or its affiliates and are not covered by this repository's license.</sub>
-</p>
+| Command | What it does |
+|---|---|
+| `npm run dev` | Create `.env` if missing, sync DB schema, start dev server |
+| `npm run build` / `npm start` | Production build and server |
+| `npm run typecheck` | TypeScript check |
