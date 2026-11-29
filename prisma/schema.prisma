@@ -1,0 +1,68 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Contact {
+  id            String         @id @default(cuid())
+  name          String
+  channel       String // "telegram" | "whatsapp" | "instagram"
+  externalId    String // chat id / phone / IGSID. "demo-*" means simulated
+  createdAt     DateTime       @default(now())
+  conversations Conversation[]
+
+  @@unique([channel, externalId])
+}
+
+model Conversation {
+  id            String    @id @default(cuid())
+  contactId     String
+  contact       Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  channel       String
+  lastMessageAt DateTime
+  unread        Boolean   @default(true)
+  messages      Message[]
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  direction      String // "in" | "out"
+  text           String
+  externalId     String?
+  status         String       @default("received") // received | sent | simulated
+  sentAt         DateTime
+  processed      Boolean      @default(false) // commitments extracted
+
+  @@unique([conversationId, externalId])
+}
+
+model Commitment {
+  id              String    @id @default(cuid())
+  type            String // "order" | "meeting" | "deadline"
+  title           String
+  details         String?
+  dueAt           DateTime?
+  allDay          Boolean   @default(false)
+  contactName     String
+  channel         String
+  conversationId  String?
+  sourceMessageId String?
+  createdAt       DateTime  @default(now())
+
+  @@unique([sourceMessageId, title])
+}
+
+model Settings {
+  id             Int      @id @default(1)
+  ownerName      String   @default("Owner")
+  businessName   String   @default("My Business")
+  tone           String   @default("friendly")
+  telegramOffset Int      @default(0)
+  createdAt      DateTime @default(now())
+}
