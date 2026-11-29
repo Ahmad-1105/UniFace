@@ -44,8 +44,14 @@ export default function Thread({ thread, commitments, tone, tz, liveChannel, onT
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Reset the draft when switching conversations.
-  useEffect(() => setDraft(""), [thread.id]);
-  useEffect(() => bottomRef.current?.scrollIntoView({ block: "end" }), [thread.id, thread.messages.length]);
+  // Effects must return nothing (or a cleanup fn), so use block bodies.
+  // Note: newer Chrome versions return a Promise from scrollIntoView().
+  useEffect(() => {
+    setDraft("");
+  }, [thread.id]);
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ block: "end" });
+  }, [thread.id, thread.messages.length]);
 
   async function generate() {
     setDrafting(true);
