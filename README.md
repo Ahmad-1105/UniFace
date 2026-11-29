@@ -2,15 +2,19 @@
 
 **Every chat, one timeline.**
 
-Uniface pulls client messages from WhatsApp, Instagram and Telegram into one inbox. Its built-in AI drafts replies (English and Roman Urdu), turns messages into orders, meetings and deadlines on a Schedule, and answers questions like *"What am I doing today?"*
+Small business owners lose clients in the gaps between WhatsApp, Instagram, email and Telegram. Uniface pulls those conversations into one inbox. Its built-in AI drafts replies (English and Roman Urdu), turns messages into orders, meetings and deadlines on a Schedule, and answers questions like *"What am I doing today?"*
 
-Built for small business owners, for example Ahmad, who runs Crumb & Co Bakery in Lahore and loses orders across four apps.
+## The problem
+
+Customers now reach businesses through whatever social app they like. Owners juggle five apps, miss messages, and spend hours replying. Take Ahmad, who runs Crumb & Co Bakery in Lahore: an order on WhatsApp, a meeting request on Instagram and a supplier deadline on Telegram all compete for his attention.
 
 ## Quick start
 
 Requires Node.js 20+.
 
 ```bash
+git clone https://github.com/Ahmad-1105/UniFace.git
+cd UniFace
 npm install
 npm run dev
 ```
@@ -18,7 +22,7 @@ npm run dev
 Open http://localhost:3000. That's all you need:
 
 - `.env` is created from `.env.example` automatically on first run.
-- The SQLite database is created automatically.
+- The SQLite database is created automatically. No migrate step is needed.
 - Demo data for Crumb & Co Bakery loads on first visit, so the Schedule is already populated.
 - **No API keys needed.** With no keys, every channel runs in demo mode and AI runs on the built-in local engine.
 
@@ -38,15 +42,15 @@ Open http://localhost:3000. That's all you need:
 | Simulator | **Simulate message** sends a realistic customer message from a demo pool. ✎ lets you write your own |
 | Privacy | Local SQLite storage, visible privacy note, and **Wipe all my data** (with confirmation) |
 
-## Channels
+## Connected channels
 
 Each platform is one adapter file in `src/adapters/`. Every adapter normalises messages into the same shape, and each one switches from demo to live as soon as its credentials are in `.env`.
 
 | Channel | Receive | Send | Status |
 |---|---|---|---|
 | Telegram | Bot API `getUpdates` polling (no public URL needed) | `sendMessage` | Live with `TELEGRAM_BOT_TOKEN`, otherwise demo |
-| WhatsApp | Meta webhook `POST /api/webhooks/whatsapp` (HMAC-verified) | Cloud API `/{phone-id}/messages` | Live with `WHATSAPP_TOKEN` + `WHATSAPP_PHONE_NUMBER_ID` + Meta webhook config, otherwise demo |
-| Instagram | Meta webhook `POST /api/webhooks/instagram` (HMAC-verified) | Graph API `/me/messages` | Live with `INSTAGRAM_TOKEN` + Meta webhook config, otherwise demo |
+| WhatsApp | Meta webhook `POST /api/webhooks/whatsapp` (HMAC-verified) | Cloud API `/{phone-id}/messages` | Built. Live with `WHATSAPP_TOKEN` + `WHATSAPP_PHONE_NUMBER_ID` + Meta business approval, otherwise demo |
+| Instagram | Meta webhook `POST /api/webhooks/instagram` (HMAC-verified) | Graph API `/me/messages` | Built. Live with `INSTAGRAM_TOKEN` + Meta app review, otherwise demo |
 | Gmail | | | Planned |
 | Messenger | | | Planned |
 
@@ -69,6 +73,10 @@ All AI goes through `src/lib/ai.ts`.
 - **No key (default):** a built-in local engine (`src/lib/local-ai.ts`, `src/lib/nlp.ts`). It is rule-based, works offline, and handles English and Roman Urdu. Nothing leaves the device.
 - **With a key:** set `LLM_PROVIDER` (`gemini`, `openai` or `anthropic`) and `LLM_API_KEY`. Optionally set `LLM_MODEL`. LLM JSON output is validated with zod and retried once. If the LLM fails, Uniface falls back to the local engine so the app keeps working.
 
+## Tech stack
+
+Next.js 15 (App Router), TypeScript, Tailwind CSS, Prisma with SQLite, zod. LLM access is plain `fetch`, with no SDKs.
+
 ## Architecture
 
 ```
@@ -90,7 +98,7 @@ src/
   components/      Sidebar, ConversationList, Thread, AskBar, SchedulePanel, SimulateDialog, ui
   lib/
     ai.ts          draftReply, extractCommitments, answerQuestion
-    llm.ts         provider wrapper (fetch, no SDKs)
+    llm.ts         provider wrapper
     local-ai.ts    offline engine
     nlp.ts         dates, intents, items (English + Roman Urdu)
     ingest.ts      store incoming messages, sync lock
@@ -99,7 +107,7 @@ src/
 prisma/schema.prisma   Contact, Conversation, Message, Commitment, Settings
 ```
 
-Flow: an adapter (polling or webhook) produces `IncomingMessage[]`. `ingest()` stores them, `processPendingMessages()` extracts commitments, and the UI picks them up on its next poll.
+Each channel is an adapter implementing `fetchNewMessages()` and `sendMessage()`. Everything is normalised into one message shape, so adding a platform means writing one adapter. Flow: an adapter (polling or webhook) produces messages. `ingest()` stores them, commitments are extracted, and the UI picks them up on its next poll.
 
 ## Privacy
 
@@ -121,11 +129,11 @@ Flow: an adapter (polling or webhook) produces `IncomingMessage[]`. `ingest()` s
 
 ## Roadmap
 
-- Real WhatsApp and Instagram onboarding flow (Meta embedded signup)
+- Real WhatsApp and Instagram onboarding (Meta embedded signup)
 - Gmail and Messenger adapters
-- Auto-reply per contact
-- Meeting links (Google Meet / Zoom) when a meeting is detected
-- Mark schedule items done, reminders
+- Auto-replies per contact
+- Zoom / Google Meet link generation when a meeting is detected
+- Calendar sync, reminders, marking schedule items done
 
 ## Scripts
 
@@ -134,3 +142,11 @@ Flow: an adapter (polling or webhook) produces `IncomingMessage[]`. `ingest()` s
 | `npm run dev` | Create `.env` if missing, sync DB schema, start dev server |
 | `npm run build` / `npm start` | Production build and server |
 | `npm run typecheck` | TypeScript check |
+
+## Team
+
+<names>
+
+## License
+
+MIT
