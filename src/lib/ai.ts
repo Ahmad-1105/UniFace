@@ -2,14 +2,16 @@
 // any LLM failure) the built-in local engine, so the app always works.
 import { z } from "zod";
 import { db } from "./db";
-import { complete, llmAvailable } from "./llm";
+import { complete, llmEnabledFor } from "./llm";
 import { answerLocal, draftLocal, extractLocal } from "./local-ai";
 import { nowDescription, TZ } from "./time";
 import type { CommitmentDTO, ChannelId, ExtractedItem, Tone } from "./types";
 
 // ---------- draft ----------
 
-export async function draftReply(conversationId: string, toneOverride?: Tone): Promise<string> {
+export type DraftResult = { text: string; source: "llm" | "local"; note?: string };
+
+export async function draftReply(conversationId: string, toneOverride?: Tone): Promise<DraftResult> {
   const convo = await db.conversation.findUnique({
     where: { id: conversationId },
     include: { contact: true, messages: { orderBy: { sentAt: "desc" }, take: 10 } },
@@ -21,19 +23,26 @@ export async function draftReply(conversationId: string, toneOverride?: Tone): P
   const tone = toneOverride ?? ((settings?.tone as Tone) || "friendly");
   const messages = convo.messages.reverse().map((m) => ({ direction: m.direction as "in" | "out", text: m.text }));
 
-  const local = () => draftLocal({ messages, contactName: convo.contact.name, ownerName, businessName, tone });
-  if (!llmAvailable()) return local();
+  const local = (note?: string): DraftResult => ({
+    text: draftLocal({ messages, contactName: convo.contact.name, ownerName, businessName, tone }),
+    source: "local",
+    note,
+  });
+  if (!llmEnabledFor("draft")) return local();
 
   const system =
-    `You are the assistant of ${ownerName}, who runs ${businessName}. Write a reply to the customer's latest message in a ${tone} tone. ` +
-    `Be concise (under 80 words). Never invent prices, stock or availability. If information is missing, ask the customer one clear question. ` +
+    `You write replies on behalf of ${ownerName}, who runs ${businessName}. Write as ${ownerName} in the first person ("I" / "we"). ` +
+    `Never mention ${ownerName} in the third person. ` +
+    `Reply to the customer's most recent message(s) in a ${tone} tone and address what they actually asked. ` +
+    `Be concise (under 80 words). Never invent or promise prices, stock, availability, opening hours, or which products the business offers: ` +
+    `say you will confirm instead. If information is missing, ask the customer one clear question. ` +
     `Reply in the same language as the customer: English, or Roman Urdu (Urdu written in Latin letters) if they wrote in Roman Urdu. Output only the message text.`;
   const transcript = messages.map((m) => `${m.direction === "in" ? convo.contact.name : ownerName}: ${m.text}`).join("\n");
   try {
     const out = (await complete({ system, user: `Current time: ${nowDescription()}\n\nConversation:\n${transcript}` })).trim();
-    return out || local();
-  } catch {
-    return local();
+    return out ? { text: out, source: "llm" } : local("AI returned an empty reply");
+  } catch (e) {
+    return local(e instanceof Error ? e.message : "AI unavailable");
   }
 }
 
@@ -57,7 +66,7 @@ function parseJson(raw: string): unknown {
 }
 
 export async function extractCommitments(text: string, contactName: string, context: string[] = []): Promise<ExtractedItem[]> {
-  if (!llmAvailable()) return extractLocal(text, contactName, context);
+  if (!llmEnabledFor("extract")) return extractLocal(text, contactName, context);
 
   const system =
     `You extract business commitments from a customer message for a small business owner. Output JSON only: ` +
@@ -149,7 +158,7 @@ export async function answerQuestion(question: string): Promise<string> {
   const unread = unreadConvos.map((c) => ({ contactName: c.contact.name, channel: c.channel, preview: (c.messages[0]?.text ?? "").slice(0, 60) }));
 
   const local = () => answerLocal(question, dtos, unread);
-  if (!llmAvailable()) return local();
+  if (!llmEnabledFor("ask")) return local();
 
   const recent = await db.message.findMany({
     orderBy: { sentAt: "desc" },

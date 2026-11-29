@@ -19,6 +19,7 @@ type Props = {
   tone: Tone;
   tz: string;
   liveChannel: boolean;
+  aiLabel: string;
   onToneChange: (t: Tone) => void;
   onSent: (m: MessageDTO) => void;
   onError: (msg: string) => void;
@@ -37,8 +38,9 @@ function whenLabel(c: CommitmentDTO, tz: string): string {
   return c.allDay ? day : `${day}, ${fmtTime(c.dueAt, tz)}`;
 }
 
-export default function Thread({ thread, commitments, tone, tz, liveChannel, onToneChange, onSent, onError }: Props) {
+export default function Thread({ thread, commitments, tone, tz, liveChannel, aiLabel, onToneChange, onSent, onError }: Props) {
   const [draft, setDraft] = useState("");
+  const [draftSource, setDraftSource] = useState<{ source: "llm" | "local"; note: string | null } | null>(null);
   const [drafting, setDrafting] = useState(false);
   const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -48,6 +50,7 @@ export default function Thread({ thread, commitments, tone, tz, liveChannel, onT
   // Note: newer Chrome versions return a Promise from scrollIntoView().
   useEffect(() => {
     setDraft("");
+    setDraftSource(null);
   }, [thread.id]);
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });
@@ -56,8 +59,9 @@ export default function Thread({ thread, commitments, tone, tz, liveChannel, onT
   async function generate() {
     setDrafting(true);
     try {
-      const r = await api<{ draft: string }>("/api/draft", { body: { conversationId: thread.id, tone } });
+      const r = await api<{ draft: string; source: "llm" | "local"; note: string | null }>("/api/draft", { body: { conversationId: thread.id, tone } });
       setDraft(r.draft);
+      setDraftSource({ source: r.source, note: r.note });
     } catch (e) {
       onError(e instanceof Error ? e.message : "Could not draft a reply");
     } finally {
@@ -72,6 +76,7 @@ export default function Thread({ thread, commitments, tone, tz, liveChannel, onT
     try {
       const r = await api<{ message: MessageDTO }>("/api/send", { body: { conversationId: thread.id, text } });
       setDraft("");
+      setDraftSource(null);
       onSent(r.message);
     } catch (e) {
       onError(e instanceof Error ? e.message : "Could not send");
@@ -143,6 +148,16 @@ export default function Thread({ thread, commitments, tone, tz, liveChannel, onT
           >
             {drafting ? <Spinner /> : "✨"} {drafting ? "Drafting..." : "Generate reply"}
           </button>
+          {draftSource && draft && (
+            <span
+              title={draftSource.note ?? undefined}
+              className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                draftSource.source === "llm" ? "bg-violet-100 text-violet-800" : draftSource.note ? "bg-amber-100 text-amber-900" : "bg-brown-light/30 text-brown"
+              }`}
+            >
+              {draftSource.source === "llm" ? `Written by ${aiLabel}` : draftSource.note ? "Local engine (AI unavailable, retry)" : "Local engine"}
+            </span>
+          )}
           <div className="ml-auto flex rounded-lg border border-brown-light/60 p-0.5 text-xs" role="radiogroup" aria-label="Reply tone">
             {TONES.map((t) => (
               <button

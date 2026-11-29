@@ -106,7 +106,7 @@ export default function Sidebar({ state, filter, onFilter, syncing, simulating, 
           <p className="mb-1 font-semibold text-brown">🔒 Your data stays on this device</p>
           Messages are stored in a local SQLite file. Only orders, meetings and deadlines are extracted into your Schedule.
           {state.ai.mode === "llm"
-            ? " Message text is sent to your configured AI provider only to draft replies and extract items."
+            ? " Message text is sent to your configured AI provider only for the AI features you enabled (for example drafting replies)."
             : " AI runs locally: nothing is sent to any AI service."}
         </div>
         <button onClick={onWipe} className="w-full rounded-lg px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50">

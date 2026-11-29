@@ -9,7 +9,8 @@ export async function POST(req: Request) {
   const { data, error } = await readBody(req, schema);
   if (error) return error;
   try {
-    return ok({ draft: await draftReply(data.conversationId, data.tone) });
+    const r = await draftReply(data.conversationId, data.tone);
+    return ok({ draft: r.text, source: r.source, note: r.note ?? null });
   } catch (e) {
     return fail(errorMessage(e), 500);
   }

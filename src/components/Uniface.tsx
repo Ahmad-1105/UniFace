@@ -241,6 +241,7 @@ export default function Uniface() {
               tone={state.settings.tone}
               tz={state.timezone}
               liveChannel={liveChannel}
+              aiLabel={state.ai.label}
               onToneChange={changeTone}
               onError={onError}
               onSent={(m: MessageDTO) => {
