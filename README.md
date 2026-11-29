@@ -71,7 +71,7 @@ Both need a Meta developer app with business verification and app review. Expose
 All AI goes through `src/lib/ai.ts`.
 
 - **No key (default):** a built-in local engine (`src/lib/local-ai.ts`, `src/lib/nlp.ts`). It is rule-based, works offline, and handles English and Roman Urdu. Nothing leaves the device.
-- **With a key:** set `LLM_PROVIDER` (`gemini`, `openai` or `anthropic`) and `LLM_API_KEY`. Optionally set `LLM_MODEL` (Gemini default: `gemini-3.5-flash`; the 2.x models are retired). LLM JSON output is validated with zod and retried once. If the LLM fails (for example a 429 rate limit), Uniface falls back to the local engine so the app keeps working.
+- **With a key:** set `LLM_PROVIDER` (`gemini`, `openai` or `anthropic`) and `LLM_API_KEY`. Optionally set `LLM_MODEL` (Gemini default: `gemini-3.5-flash-lite`, which is on the free tier; the 2.x models are retired). LLM JSON output is validated with zod and retried once. If the LLM fails (for example a 429 rate limit), Uniface falls back to the local engine so the app keeps working.
 - **Choose which features use the AI** with `LLM_FEATURES=draft,extract,ask`. The default is all three. Free-tier keys allow only a few requests per minute, so `LLM_FEATURES=draft` keeps reply drafting on the AI and runs the Schedule and Ask on the local engine.
 - Each generated draft shows a label saying who wrote it, either the AI model or the local engine. If it says "AI unavailable", click Generate reply again.
 

@@ -38,12 +38,21 @@ export async function draftReply(conversationId: string, toneOverride?: Tone): P
     `say you will confirm instead. If information is missing, ask the customer one clear question. ` +
     `Reply in the same language as the customer: English, or Roman Urdu (Urdu written in Latin letters) if they wrote in Roman Urdu. Output only the message text.`;
   const transcript = messages.map((m) => `${m.direction === "in" ? convo.contact.name : ownerName}: ${m.text}`).join("\n");
-  try {
-    const out = (await complete({ system, user: `Current time: ${nowDescription()}\n\nConversation:\n${transcript}` })).trim();
-    return out ? { text: out, source: "llm" } : local("AI returned an empty reply");
-  } catch (e) {
-    return local(e instanceof Error ? e.message : "AI unavailable");
+  const user = `Current time: ${nowDescription()}\n\nConversation:\n${transcript}`;
+  let lastError = "AI unavailable";
+  // Free-tier models often return a brief 503 "high demand"; retry once before falling back.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const out = (await complete({ system, user })).trim();
+      if (out) return { text: out, source: "llm" };
+      lastError = "AI returned an empty reply";
+    } catch (e) {
+      lastError = e instanceof Error ? e.message : "AI unavailable";
+      if (!/\b(503|500)\b/.test(lastError)) break; // don't retry quota/auth errors or timeouts
+    }
+    await new Promise((r) => setTimeout(r, 1500));
   }
+  return local(lastError);
 }
 
 // ---------- extraction ----------

@@ -4,7 +4,7 @@
 type Provider = "gemini" | "openai" | "anthropic";
 
 const DEFAULT_MODELS: Record<Provider, string> = {
-  gemini: "gemini-3.5-flash", // gemini-2.0/2.5-flash are retired for new keys
+  gemini: "gemini-3.5-flash-lite", // on the free tier; 2.x models are retired
   openai: "gpt-4o-mini",
   anthropic: "claude-3-5-haiku-latest",
 };
@@ -45,7 +45,7 @@ export async function complete(opts: { system: string; user: string; json?: bool
   if (!c) throw new Error("LLM not configured");
   // Newer models spend part of the output budget on internal reasoning, so keep this generous.
   const maxTokens = opts.maxTokens ?? 2048;
-  const signal = AbortSignal.timeout(15000);
+  const signal = AbortSignal.timeout(30000);
 
   if (c.provider === "gemini") {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.model)}:generateContent`, {
